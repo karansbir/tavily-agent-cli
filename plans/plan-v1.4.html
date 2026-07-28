@@ -1,0 +1,269 @@
+<title>Tavily agent: build plan v1.4</title>
+<style>
+  :root {
+    --paper: #F4F6F7; --surface: #FFFFFF; --ink: #12161B; --muted: #5C666D;
+    --rule: #D3D9DC; --accent: #0F6E75; --accent-wash: #E4EFEF; --amber: #A8630B;
+    --amber-wash: #F7EBD9; --forest: #3E6B47; --forest-wash: #E3EDE5;
+    --term-bg: #12181D; --term-fg: #C7D2D8;
+    --sans: "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+    --serif: Charter, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0E1216; --surface: #151B21; --ink: #DCE3E7; --muted: #8A98A2;
+      --rule: #26303A; --accent: #4FC3C9; --accent-wash: #14282C; --amber: #D99A3E;
+      --amber-wash: #2B2216; --forest: #7FB48C; --forest-wash: #16241A;
+      --term-bg: #0A0E12; --term-fg: #C7D2D8;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0E1216; --surface: #151B21; --ink: #DCE3E7; --muted: #8A98A2;
+    --rule: #26303A; --accent: #4FC3C9; --accent-wash: #14282C; --amber: #D99A3E;
+    --amber-wash: #2B2216; --forest: #7FB48C; --forest-wash: #16241A;
+    --term-bg: #0A0E12; --term-fg: #C7D2D8;
+  }
+  :root[data-theme="light"] {
+    --paper: #F4F6F7; --surface: #FFFFFF; --ink: #12161B; --muted: #5C666D;
+    --rule: #D3D9DC; --accent: #0F6E75; --accent-wash: #E4EFEF; --amber: #A8630B;
+    --amber-wash: #F7EBD9; --forest: #3E6B47; --forest-wash: #E3EDE5;
+    --term-bg: #12181D; --term-fg: #C7D2D8;
+  }
+
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--serif);
+    font-size: 17px; line-height: 1.62; -webkit-font-smoothing: antialiased;
+  }
+  main {
+    display: grid; grid-template-columns: 1fr min(68ch, calc(100% - 2.5rem)) 1fr;
+    row-gap: 1.05rem; padding: 3.5rem 0 6rem;
+  }
+  main > * { grid-column: 2; }
+  main > .wide {
+    grid-column: 1 / -1; width: calc(100% - 2.5rem); max-width: 1020px; margin-inline: auto;
+  }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 0.4rem;
+  }
+  .eyebrow a { color: var(--muted); }
+  h1 {
+    font-family: var(--sans); font-size: clamp(1.9rem, 4.4vw, 2.7rem); line-height: 1.08;
+    letter-spacing: -0.025em; font-weight: 700; text-wrap: balance;
+  }
+  .thesis {
+    font-size: 1.15rem; color: var(--muted); border-left: 2px solid var(--accent);
+    padding-left: 1rem; margin-top: 0.9rem;
+  }
+  .thesis strong { color: var(--ink); font-weight: 600; }
+  .facts {
+    display: flex; flex-wrap: wrap; gap: 0 2rem; font-family: var(--mono);
+    font-size: 0.74rem; color: var(--muted); border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule); padding: 0.75rem 0; margin-top: 1.9rem;
+  }
+  .facts b { color: var(--ink); font-weight: 600; }
+
+  h2 {
+    font-family: var(--sans); font-size: 1.42rem; letter-spacing: -0.018em; font-weight: 700;
+    margin-top: 3rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--rule);
+    text-wrap: balance;
+  }
+  h3 { font-family: var(--sans); font-size: 1.02rem; font-weight: 700; margin-top: 1.6rem; }
+  h2 + p, h3 + p, h2 + .wide, h3 + .wide { margin-top: -0.15rem; }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  code {
+    font-family: var(--mono); font-size: 0.83em; background: var(--accent-wash);
+    color: var(--ink); padding: 0.1em 0.34em; border-radius: 3px;
+  }
+  ul, ol { padding-left: 1.15rem; display: grid; row-gap: 0.4rem; }
+  li::marker { color: var(--muted); }
+
+  pre {
+    background: var(--term-bg); color: var(--term-fg); border: 1px solid var(--rule);
+    border-radius: 4px; padding: 1rem 1.15rem; overflow-x: auto;
+    font-family: var(--mono); font-size: 0.755rem; line-height: 1.6;
+  }
+  pre .c { color: #4FC3C9; } pre .g { color: #7FB48C; font-weight: 600; }
+  pre .d { color: #7B8791; } pre .r { color: #E0796F; }
+  pre b { color: #FFF; font-weight: 600; }
+  .cap {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem;
+  }
+
+  .chip {
+    font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.09em;
+    text-transform: uppercase; padding: 0.18em 0.5em; border-radius: 2px;
+    vertical-align: 0.15em; white-space: nowrap;
+    background: var(--forest-wash); color: var(--forest);
+  }
+  .chip.is-cut { background: var(--rule); color: var(--muted); }
+  .chip.is-fix { background: var(--amber-wash); color: var(--amber); }
+
+  .callout {
+    background: var(--surface); border: 1px solid var(--rule);
+    border-left: 3px solid var(--amber); border-radius: 3px; padding: 1rem 1.15rem;
+  }
+  .callout.is-good { border-left-color: var(--forest); }
+  .callout h3 { margin-top: 0; display: inline; margin-right: 0.5rem; }
+  .callout p { margin-top: 0.35rem; }
+  .callout p:first-of-type { display: inline; }
+
+  .changelog { display: grid; row-gap: 0.75rem; padding-left: 0; list-style: none; }
+  .changelog li {
+    background: var(--accent-wash); border-radius: 3px; padding: 0.85rem 1.1rem;
+    font-size: 0.95rem;
+  }
+  .changelog b { font-family: var(--sans); }
+
+  .scroll { overflow-x: auto; }
+  table {
+    border-collapse: collapse; width: 100%; font-family: var(--sans);
+    font-size: 0.845rem; line-height: 1.5;
+  }
+  caption {
+    text-align: left; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.11em;
+    text-transform: uppercase; color: var(--muted); padding-bottom: 0.55rem;
+  }
+  th, td {
+    text-align: left; vertical-align: top; padding: 0.62rem 0.9rem 0.62rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  th {
+    font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--muted); border-bottom-color: var(--ink);
+  }
+  td code { font-size: 0.78em; background: none; padding: 0; color: var(--accent); }
+  .actor { font-family: var(--sans); font-weight: 700; white-space: nowrap; }
+
+  footer {
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    border-top: 1px solid var(--rule); padding-top: 0.9rem; margin-top: 3.5rem;
+  }
+</style>
+
+<main>
+  <div class="eyebrow">Tavily Agent Optimization · v1.4 &nbsp;·&nbsp; <a href="plan-v1.html">← v1, before any code</a></div>
+  <h1>What actually got built</h1>
+  <p class="thesis">
+    <a href="plan-v1.html">v1</a> was the diagnosis and the plan. This is the record of what
+    changed <strong>on contact with reality</strong>, in the order it happened.
+  </p>
+
+  <div class="facts">
+    <span><b>Code</b> complete, live-verified</span>
+    <span><b>Checks</b> 71 offline</span>
+    <span><b>P2</b> cut</span>
+  </div>
+
+  <h2>1 &nbsp;How it evolved</h2>
+
+  <h3>v1, before any code</h3>
+  <p>
+    Read the starter source, ran it twice, wrote up the diagnosis: no date in the system prompt, and
+    <code>TavilySearch()</code> constructed with no arguments so every retrieval decision belonged to
+    the model invisibly. Designed the precedence order as the single organising idea and split the
+    work into P0 (grounding, run accounting, retrieval flags), P1 (citation checking, tracing,
+    interactive loop) and P2 (nice to haves).
+  </p>
+
+  <h3>Build</h3>
+  <p>P0 and P1 shipped. Two design decisions diverged from the plan:</p>
+  <ul>
+    <li><b>Dropped <code>langchain-tavily</code> for <code>tavily-python</code>.</b> v1 assumed pinned parameters would be bound as constructor defaults and stripped from the model&rsquo;s schema. Rebuilding a Pydantic schema per run is clever and unreadable. A hand-written tool over the raw client is less code and does more: the model sees six parameters instead of the full surface, and the raw results come back, which is what makes citation checking and per-search timing possible.</li>
+    <li><b>No dollar cost estimates.</b> v1 listed them in the footer. Pricing a Nebius model means hardcoding a table that cannot be verified, so tokens and Tavily&rsquo;s own usage payload are reported instead. Both measured.</li>
+  </ul>
+  <p>P2 was cut. Verification is an offline harness against a stubbed Tavily client rather than a pytest suite.</p>
+
+  <h3>First live runs</h3>
+  <p>
+    Both original failures confirmed fixed. The World Cup question searched
+    <code>who won world cup 2026 FIFA</code> and returned the correct 2026 result; the AI search
+    question searched <code>AI search market changes 2026</code>. Neither emitted a hallucinated
+    <code>start_date</code>.
+  </p>
+
+  <div class="callout">
+    <h3>Then the live runs started finding things the offline tests could not.</h3>
+    <p>
+      These are the three lessons written up in the README, and the most useful part of this record:
+    </p>
+    <ol>
+      <li>The citation checker was passing silently while doing nothing, because the model cited <code>[1]</code>, <code>[4]</code>, <code>[5]</code> and the checker only looked for URLs.</li>
+      <li>Reference numbers collided across searches, so a repeated source could read as fabricated.</li>
+      <li>A run took 100 seconds, 97.6s of it in Nebius and 2.7s in Tavily. Without per-actor spans that is indistinguishable from slow retrieval.</li>
+    </ol>
+  </div>
+
+  <h3>Interface work, driven by using it</h3>
+  <p>
+    A spinner naming what the run is blocked on, because 97 seconds of silent terminal looks like a
+    hang. Retrieved sources listed and numbered under each search. The provenance column stopped
+    repeating the word &ldquo;model&rdquo; on every row. Running with no arguments prints the whole
+    control surface.
+  </p>
+
+  <h3>Failure modes, driven by deliberately breaking it</h3>
+  <p>
+    A mistyped <code>--model</code> produced 60 lines of LangGraph stack for a one-sentence problem.
+    Known failures now get one line, unknown models are matched against the live Nebius catalogue
+    with <code>difflib</code>, and bad flag values are rejected before the run starts.
+  </p>
+
+  <h3>Documentation</h3>
+  <p>
+    The README was restructured after reading it back cold: it confused the question typed with the
+    query the model generated, scattered the parameters across four sections, and never explained
+    what <code>--auto</code> costs.
+  </p>
+
+  <h2>2 &nbsp;The <code>--auto</code> question</h2>
+  <p>
+    Testing <code>--auto</code> produced three searches where the same question without it produced
+    one. Tavily&rsquo;s documentation settled part of it: <code>auto_parameters</code> is server-side
+    only and never triggers a second search. The extra searches came from the model, which the system
+    prompt instructs to search again when results look weak, and the printed relevance scores showed
+    they were (0.26, 0.09, 0.00, including entirely unrelated results).
+  </p>
+  <p>
+    Two facts came out of it, both now documented: explicit parameters still beat auto-inference, and
+    <b>auto-inference can escalate <code>search_depth</code> to advanced, which doubles that
+    search&rsquo;s credit cost</b>. Pinning <code>--depth</code> avoids the surcharge.
+  </p>
+  <div class="callout">
+    <h3>What I did not conclude.</h3>
+    <p>
+      Whether <code>--auto</code> actually produces worse results. The two runs used different query
+      strings, so it is not a controlled comparison, and one pair of runs cannot separate an
+      <code>--auto</code> effect from query variance. It is written up in the README under
+      <em>Not done</em> as the experiment worth running, rather than asserted as a finding.
+    </p>
+  </div>
+
+  <h2>3 &nbsp;What shipped</h2>
+  <div class="wide scroll">
+    <table>
+      <thead><tr><th style="width:11rem">Area</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td class="actor">Grounding</td><td>Date in the system prompt plus a <code>current_datetime</code> tool; specific instruction not to invent date filters.</td></tr>
+        <tr><td class="actor">Retrieval control</td><td>Eleven flags, all documented in one table, with a fixed precedence order and printed provenance.</td></tr>
+        <tr><td class="actor">Citations</td><td>Numbered references, both citation styles resolved, fabrication and out-of-range refs reported.</td></tr>
+        <tr><td class="actor">Observability</td><td>OpenTelemetry GenAI semantic conventions, console span tree, OTLP export by standard env vars.</td></tr>
+        <tr><td class="actor">Failure handling</td><td>One actionable line for known failures, model suggestions, pre-flight flag validation.</td></tr>
+        <tr><td class="actor">Interface</td><td>Self-documenting prompt, spinner naming the blocker, <code>--chat</code> with <code>/retry</code>, <code>/sources</code>, <code>/trace</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>4 &nbsp;Not done</h2>
+  <ul>
+    <li><b>A ground-truth eval suite.</b> Needs a labelled dataset; anything assembled quickly would be a weaker signal than the faithfulness check that shipped.</li>
+    <li><b>Dollar cost estimates.</b> Tokens and Tavily&rsquo;s usage payload are reported instead.</li>
+    <li><b>A customer-workflow adaptation.</b> There is no real customer here.</li>
+    <li><b>Establishing what <code>--auto</code> costs in result quality.</b> See above.</li>
+  </ul>
+
+  <footer>Plan v1.4 · final · <a href="plan-v1.html">v1</a> preserved unedited</footer>
+</main>

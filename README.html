@@ -1,0 +1,524 @@
+<title>A grounded, auditable Tavily search agent</title>
+<style>
+  :root {
+    --paper:   #F4F6F7;
+    --surface: #FFFFFF;
+    --ink:     #12161B;
+    --muted:   #5C666D;
+    --rule:    #D3D9DC;
+    --accent:  #0F6E75;
+    --accent-wash: #E4EFEF;
+    --amber:   #A8630B;
+    --amber-wash:  #F7EBD9;
+    --forest:  #3E6B47;
+    --forest-wash: #E3EDE5;
+    --term-bg: #12181D;
+    --term-fg: #C7D2D8;
+
+    --sans: "Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif;
+    --serif: Charter, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0E1216; --surface: #151B21; --ink: #DCE3E7; --muted: #8A98A2;
+      --rule: #26303A; --accent: #4FC3C9; --accent-wash: #14282C; --amber: #D99A3E;
+      --amber-wash: #2B2216; --forest: #7FB48C; --forest-wash: #16241A;
+      --term-bg: #0A0E12; --term-fg: #C7D2D8;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0E1216; --surface: #151B21; --ink: #DCE3E7; --muted: #8A98A2;
+    --rule: #26303A; --accent: #4FC3C9; --accent-wash: #14282C; --amber: #D99A3E;
+    --amber-wash: #2B2216; --forest: #7FB48C; --forest-wash: #16241A;
+    --term-bg: #0A0E12; --term-fg: #C7D2D8;
+  }
+  :root[data-theme="light"] {
+    --paper: #F4F6F7; --surface: #FFFFFF; --ink: #12161B; --muted: #5C666D;
+    --rule: #D3D9DC; --accent: #0F6E75; --accent-wash: #E4EFEF; --amber: #A8630B;
+    --amber-wash: #F7EBD9; --forest: #3E6B47; --forest-wash: #E3EDE5;
+    --term-bg: #12181D; --term-fg: #C7D2D8;
+  }
+
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--serif);
+    font-size: 17px; line-height: 1.62; -webkit-font-smoothing: antialiased;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr min(68ch, calc(100% - 2.5rem)) 1fr;
+    row-gap: 1.05rem; padding: 3.5rem 0 6rem;
+  }
+  main > * { grid-column: 2; }
+  main > .wide {
+    grid-column: 1 / -1; width: calc(100% - 2.5rem);
+    max-width: 1020px; margin-inline: auto;
+  }
+
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 0.4rem;
+  }
+  h1 {
+    font-family: var(--sans); font-size: clamp(1.9rem, 4.4vw, 2.75rem);
+    line-height: 1.08; letter-spacing: -0.025em; font-weight: 700; text-wrap: balance;
+  }
+  .thesis {
+    font-size: 1.15rem; color: var(--muted); border-left: 2px solid var(--accent);
+    padding-left: 1rem; margin-top: 0.9rem;
+  }
+  .thesis strong { color: var(--ink); font-weight: 600; }
+
+  .facts {
+    display: flex; flex-wrap: wrap; gap: 0 2rem; font-family: var(--mono);
+    font-size: 0.74rem; color: var(--muted);
+    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+    padding: 0.75rem 0; margin-top: 1.9rem;
+  }
+  .facts b { color: var(--ink); font-weight: 600; }
+
+  h2 {
+    font-family: var(--sans); font-size: 1.42rem; letter-spacing: -0.018em;
+    font-weight: 700; margin-top: 3rem; padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--rule); text-wrap: balance;
+  }
+  h3 {
+    font-family: var(--sans); font-size: 1.02rem; letter-spacing: -0.008em;
+    font-weight: 700; margin-top: 1.6rem;
+  }
+  h2 + p, h3 + p, h2 + .wide, h3 + .wide { margin-top: -0.15rem; }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  code {
+    font-family: var(--mono); font-size: 0.83em; background: var(--accent-wash);
+    color: var(--ink); padding: 0.1em 0.34em; border-radius: 3px;
+  }
+  ul, ol { padding-left: 1.15rem; display: grid; row-gap: 0.4rem; }
+  li::marker { color: var(--muted); }
+
+  /* terminal blocks */
+  pre {
+    background: var(--term-bg); color: var(--term-fg);
+    border-radius: 4px; padding: 1rem 1.15rem; overflow-x: auto;
+    font-family: var(--mono); font-size: 0.755rem; line-height: 1.6;
+    border: 1px solid var(--rule);
+  }
+  pre .c { color: #4FC3C9; }              /* cyan   */
+  pre .g { color: #7FB48C; font-weight:600; } /* green  */
+  pre .y { color: #D99A3E; }              /* amber  */
+  pre .d { color: #7B8791; }              /* dim    */
+  pre .r { color: #E0796F; }              /* red    */
+  pre b  { color: #FFFFFF; font-weight: 600; }
+  .cap {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem;
+  }
+
+  .callout {
+    background: var(--surface); border: 1px solid var(--rule);
+    border-left: 3px solid var(--amber); border-radius: 3px; padding: 1rem 1.15rem;
+  }
+  .callout.is-good { border-left-color: var(--forest); }
+  .callout.is-note { border-left-color: var(--accent); }
+  .callout h3 { margin-top: 0; }
+
+  .ladder { display: grid; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .rung {
+    display: grid; grid-template-columns: 10.5rem 1fr; gap: 1.1rem;
+    padding: 0.85rem 1.1rem; background: var(--surface);
+    border-bottom: 1px solid var(--rule); align-items: baseline;
+  }
+  .rung:last-child { border-bottom: 0; }
+  .rung-name { font-family: var(--mono); font-size: 0.78rem; font-weight: 600; }
+  .rung-note { font-size: 0.9rem; color: var(--muted); }
+  .rung:nth-child(1) .rung-name { color: var(--forest); }
+  .rung:nth-child(2) .rung-name { color: var(--accent); }
+  .rung:nth-child(3) .rung-name { color: var(--amber); }
+
+  .scroll { overflow-x: auto; }
+  table {
+    border-collapse: collapse; width: 100%; font-family: var(--sans);
+    font-size: 0.845rem; line-height: 1.5; font-variant-numeric: tabular-nums;
+  }
+  caption {
+    text-align: left; font-family: var(--mono); font-size: 0.68rem;
+    letter-spacing: 0.11em; text-transform: uppercase; color: var(--muted);
+    padding-bottom: 0.55rem;
+  }
+  th, td {
+    text-align: left; vertical-align: top; padding: 0.62rem 0.9rem 0.62rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  th {
+    font-weight: 700; font-size: 0.7rem; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted); border-bottom-color: var(--ink);
+  }
+  td code { font-size: 0.78em; background: none; padding: 0; color: var(--accent); }
+  .actor { font-family: var(--sans); font-weight: 700; white-space: nowrap; }
+
+  footer {
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    border-top: 1px solid var(--rule); padding-top: 0.9rem; margin-top: 3.5rem;
+  }
+</style>
+
+<main>
+  <div class="eyebrow">Tavily Agent Optimization · technical statement</div>
+  <h1>The agent didn&rsquo;t know what day it was</h1>
+  <p class="thesis">
+    The starter agent never told the model the date, and handed every retrieval decision to the
+    model while showing the user none of them. This rebuild does one thing: <strong>every retrieval
+    parameter is resolved by a fixed precedence order, and the CLI prints which rung decided
+    each one.</strong>
+  </p>
+
+  <div class="facts">
+    <span><b>Ships as</b> one file, <code>agent.py</code></span>
+    <span><b>Stack</b> LangChain · Nebius · Tavily · OpenTelemetry</span>
+    <span><b>Verified</b> 71 offline checks + live runs</span>
+  </div>
+
+  <h2>1 &nbsp;What the starter agent did</h2>
+  <p>
+    I ran it twice before changing anything. Both runs failed the same way, and the failure is easy
+    to miss because the answers look confident. The distinction that matters below is between
+    <b>the question I typed</b> and <b>the query the model generated from it</b>. They are not
+    the same string, and the gap is where the bug lives.
+  </p>
+
+  <div class="wide">
+    <p class="cap">run 1, asked in July 2026</p>
+    <pre><span class="d">$</span> uv run starter_agent.py <b>"What changed in the AI search market this year?"</b>
+
+<span class="y">Tool call</span> tavily_search
+args: {"query": "AI search market changes <span class="r">2025</span> new developments",
+       "search_depth": "advanced", <span class="r">"start_date": "2025-01-01"</span>}</pre>
+  </div>
+
+  <p>
+    I asked about <em>this year</em>. The model turned that into a search for <b>2025</b> and added a
+    hard date filter starting 1 January 2025, excluding the entire period I was asking about.
+    Nothing in the output flagged it.
+  </p>
+
+  <div class="wide">
+    <p class="cap">run 2, same session</p>
+    <pre><span class="d">$</span> uv run starter_agent.py <b>"Who won world cup"</b>
+
+<span class="y">Tool call</span> tavily_search
+args: {"query": "FIFA World Cup winner most recent <span class="r">2022 2023</span>",
+       "search_depth": "basic"}
+
+<span class="d">→</span> "Argentina won the most recent FIFA World Cup in 2022 (held in Qatar)."</pre>
+  </div>
+
+  <p>
+    The 2026 World Cup had finished nine days earlier. The model searched for the most recent
+    tournament it knew about and answered with complete confidence.
+  </p>
+
+  <h3>Two causes</h3>
+  <ul>
+    <li><b><code>SYSTEM_PROMPT</code> contains no date.</b> With no clock, the model fills date filters in from its training data.</li>
+    <li><b><code>TavilySearch()</code> is constructed with no arguments.</b> Its parameters split in two: <code>query</code>, <code>search_depth</code>, <code>topic</code>, <code>time_range</code>, <code>start_date</code>, <code>end_date</code> and the domain filters sit in the tool&rsquo;s <code>args_schema</code> and are filled in <em>by the model</em>; <code>max_results</code>, <code>country</code>, <code>auto_parameters</code> and <code>include_usage</code> are <em>constructor-only</em>. An empty constructor hands every retrieval decision to the model and surfaces none of them.</li>
+  </ul>
+
+  <p>Two consequences:</p>
+  <ul>
+    <li>The model chose <code>search_depth: "advanced"</code> by itself. Advanced costs 2 Tavily credits against 1 for basic, so the model was setting the bill.</li>
+    <li><code>max_results</code> is constructor-only, so with an empty constructor neither the model nor the user could change it.</li>
+  </ul>
+
+  <div class="callout is-note">
+    <h3>Where the fault actually lies</h3>
+    <p>
+      Tavily executed exactly the parameters it was given: it did not choose the date filter,
+      it was told to. Nebius is the inference host; it owns latency and token billing, nothing
+      semantic. This is a context-engineering problem in the harness, and naming it correctly is the
+      difference between fixing it and switching vendors for no reason.
+    </p>
+  </div>
+
+  <h2>2 &nbsp;The design</h2>
+  <p>Every retrieval parameter resolves in a fixed order:</p>
+
+  <div class="wide">
+    <div class="ladder">
+      <div class="rung">
+        <span class="rung-name">you (a CLI flag)</span>
+        <span class="rung-note">Merged over whatever the model asked for, and labelled when it overrode the model.</span>
+      </div>
+      <div class="rung">
+        <span class="rung-name">tavily auto</span>
+        <span class="rung-note"><code>--auto</code> lets Tavily infer the parameters you did not pin, from the query itself.</span>
+      </div>
+      <div class="rung">
+        <span class="rung-name">model guess</span>
+        <span class="rung-note">The starter&rsquo;s only behaviour, still the fallback, now labelled as such.</span>
+      </div>
+    </div>
+  </div>
+
+  <p>
+    That is <code>Policy.resolve()</code>, about fifteen lines. It prints before every search, so the
+    parameters and their origin are visible in the transcript:
+  </p>
+
+  <div class="wide">
+    <p class="cap">uv run agent.py "whats the latest with Nebius" --depth fast</p>
+    <pre>╭─ <b>search · 5 results · tavily 1.2s</b> ────────────────────────────────────╮
+│        <span class="c">query</span>  Nebius latest news updates                            │
+│ <span class="c">search_depth</span>  fast                       <span class="g">you (overrode model)</span>       │
+│   <span class="c">time_range</span>  month                                                 │
+│        <span class="c">topic</span>  news                                                  │
+╰──────────────────────────── <span class="d">unlabelled rows were the model's choice</span> ─╯
+ <span class="c">[1]</span>  Nebius Group (NBIS) Is Down 7.8% After Launching…  <span class="d">simplywall.st   0.75</span>
+ <span class="c">[2]</span>  Nebius Group (NASDAQ:NBIS) Shares Down 15%         <span class="d">marketbeat.com  0.72</span></pre>
+  </div>
+
+  <h2>3 &nbsp;Every parameter, in one place</h2>
+  <p>
+    <b>Who can set it</b> is the column that matters. &ldquo;You only&rdquo; means the parameter is
+    not in the tool schema at all, so the model cannot touch it. For the shared ones, your flag wins
+    and the table above says so.
+  </p>
+
+  <div class="wide scroll">
+    <table>
+      <caption>Command-line reference</caption>
+      <thead>
+        <tr>
+          <th style="width:12rem">Flag</th>
+          <th style="width:12rem">Values</th>
+          <th style="width:7rem">Who can set</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>--model</code></td><td>any Nebius model id</td><td>you only</td><td>Defaults to <code>moonshotai/Kimi-K2.6</code>. Printed on launch and in the run footer, so a transcript always names the model that produced it.</td></tr>
+        <tr><td><code>--depth</code></td><td><code>fast</code> · <code>basic</code> · <code>advanced</code></td><td>you or model</td><td><b>Cost lever.</b> <code>advanced</code> is 2 Tavily credits; the others are 1.</td></tr>
+        <tr><td><code>--topic</code></td><td><code>general</code> · <code>news</code> · <code>finance</code></td><td>you or model</td><td><code>news</code> and <code>finance</code> use different indexes and recency handling.</td></tr>
+        <tr><td><code>--time-range</code></td><td><code>day</code> · <code>week</code> · <code>month</code> · <code>year</code></td><td>you or model</td><td>Relative window. Usually a better choice than explicit dates.</td></tr>
+        <tr><td><code>--start-date</code><br><code>--end-date</code></td><td><code>YYYY-MM-DD</code></td><td>you or model</td><td>The parameter the starter got wrong. Validated before the run.</td></tr>
+        <tr><td><code>--max-results</code></td><td>integer</td><td>you only</td><td>Tavily defaults to 5. Constructor-only in <code>langchain-tavily</code>, which is why the starter could not change it.</td></tr>
+        <tr><td><code>--country</code></td><td>country name</td><td>you only</td><td>Boosts results from that country. Only applies to <code>--topic general</code>.</td></tr>
+        <tr><td><code>--include-domain</code><br><code>--exclude-domain</code></td><td>a domain, repeatable</td><td>you only</td><td>The bluntest quality lever: restrict to primary sources, or drop known content farms.</td></tr>
+        <tr><td><code>--auto</code></td><td>flag</td><td>you only</td><td>See below.</td></tr>
+        <tr><td><code>--trace</code></td><td>flag</td><td>you only</td><td>Prints the OpenTelemetry span tree after the answer.</td></tr>
+        <tr><td><code>--chat</code></td><td>flag</td><td>you only</td><td>Keeps conversation state; adds <code>/retry</code>, <code>/sources</code>, <code>/trace</code>.</td></tr>
+        <tr><td><code>--help</code></td><td>flag</td><td>you only</td><td>The same table, from the command line.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>What <code>--auto</code> actually does</h3>
+  <p>
+    It sets Tavily&rsquo;s <code>auto_parameters</code>, which is <b>server-side only</b>: Tavily
+    infers parameters from the query&rsquo;s intent. It does not make the agent search more than
+    once. Two things to know:
+  </p>
+  <ul>
+    <li>Anything you set explicitly still wins, so <code>--auto</code> only fills the gaps you left.</li>
+    <li><b>It can escalate <code>search_depth</code> to advanced, which doubles the credit cost of that search.</b> Pinning <code>--depth fast</code> or <code>--depth basic</code> alongside <code>--auto</code> avoids the surcharge.</li>
+  </ul>
+  <p>
+    If you see several search boxes in one run, that is the model, not <code>--auto</code>. The
+    system prompt tells it to search again when results come back weak, and the printed relevance
+    scores let you see why it decided to.
+  </p>
+
+  <h2>4 &nbsp;Improvements</h2>
+
+  <h3>4.1 &nbsp;Retrieval control and discoverability</h3>
+  <p>
+    Every parameter in the table above is a flag, and anything you pin the model cannot override.
+    Running with no arguments prints the whole control surface, the default model, and the
+    non-interactive command to skip the prompt next time. The starter gave you a bare
+    <code>typer.Argument</code> and no way to discover that <code>--model</code> existed.
+  </p>
+
+  <div class="wide">
+    <p class="cap">uv run agent.py</p>
+    <pre><span class="c"><b>Launching Tavily research agent</b></span> <span class="d">· moonshotai/Kimi-K2.6</span>
+
+╭───────────────────────────────────────────────────────────╮
+│ <b>Skip this prompt next time:</b>                                │
+│                                                           │
+│   <span class="c">uv run agent.py</span> "your question" <span class="d">--depth advanced --trace</span> │
+│                                                           │
+│   <span class="c">--model</span> NAME       any Nebius model                     │
+│   <span class="c">--depth</span>            fast | basic | advanced              │
+│   <span class="c">--topic</span>            general | news | finance             │
+│   <span class="c">--time-range</span>       day | week | month | year            │
+│   <span class="c">--start-date</span> DATE  <span class="c">--end-date</span> DATE   <span class="d">YYYY-MM-DD</span>          │
+│   <span class="c">--max-results</span> N    <span class="c">--country</span> CC                        │
+│   <span class="c">--include-domain</span> D <span class="c">--exclude-domain</span> D                  │
+│   <span class="c">--auto</span>             let Tavily infer what you don't pin   │
+│   <span class="c">--trace</span>            show the span tree                   │
+│   <span class="c">--chat</span>             ask follow-ups                       │
+│   <span class="c">--help</span>             every flag                           │
+│                                                           │
+│ <span class="d">Default model: moonshotai/Kimi-K2.6</span>                       │
+╰───────────────────────────────────────────────────────────╯
+
+<span class="c"><b>Question</b></span>
+<span class="d">  e.g. what changed in the AI search market this year?</span>
+<span class="c">›</span> </pre>
+  </div>
+  <p>
+    <b>Temporal grounding.</b> Today&rsquo;s date goes into the system prompt, and a
+    <code>current_datetime</code> tool is registered so the model can also fetch it explicitly. The
+    instruction is specific (do not invent date filters, derive them from today&rsquo;s date)
+    because a general instruction to be accurate does nothing.
+  </p>
+  <p>
+    <b>A smaller tool surface.</b> I replaced <code>langchain-tavily</code> with a hand-written tool
+    over <code>tavily-python</code>. The model sees six parameters instead of the full schema, and
+    the raw results come back, which is what makes citation checking and per-search timing possible.
+    The model also receives a compact numbered list rather than the raw JSON the starter passed
+    through, which cuts input tokens.
+  </p>
+
+  <h3>4.2 &nbsp;User experience</h3>
+  <ul>
+    <li><b>Sources are listed and numbered</b> under each search, with domain and relevance score. Those numbers are what the answer cites.</li>
+    <li><b>A spinner names what the run is blocked on</b>: <code>waiting for Nebius · &lt;model&gt;</code> or <code>searching Tavily</code>. One live run spent 97.6s in Nebius against 2.7s in Tavily; without this the terminal is silent for a minute and a half and looks hung.</li>
+    <li><b><code>--chat</code> keeps state</b>, and <code>/retry --depth advanced --topic news</code> re-runs the same question under new settings without retyping it.</li>
+    <li><b>A run footer</b> with model, tokens, the latency split, sources, domains, Tavily&rsquo;s credit usage and the citation result.</li>
+  </ul>
+
+  <h3>4.3 &nbsp;Observability</h3>
+  <p>
+    Spans follow the OpenTelemetry GenAI semantic conventions: <code>invoke_agent</code> at the root,
+    <code>chat {model}</code> per model call carrying <code>gen_ai.usage.input_tokens</code> and
+    <code>output_tokens</code>, and <code>execute_tool tavily_search</code> carrying the resolved
+    parameters and result count.
+  </p>
+
+  <div class="wide">
+    <p class="cap">real output, uv run agent.py "what changed in the AI search market this year?" --trace</p>
+    <pre>╭─ <b>run</b> ───────────────────────────────────────────────────╮
+│        <span class="d">model</span>  moonshotai/Kimi-K2.6 via Nebius            │
+│       <span class="d">tokens</span>  3,076 in · 1,306 out                       │
+│         <span class="d">time</span>  11.8s total · 7.5s model · 4.2s tavily     │
+│    <span class="d">retrieval</span>  1 search · 5 sources · 4 domains           │
+│    <span class="d">citations</span>  <span class="g">5/5 grounded</span>                              │
+│ <span class="d">tavily usage</span>  {'credits': 2}                            │
+╰──────────────────────────────────────────────────────────╯
+
+<b>trace</b>
+└── <b>invoke_agent tavily-agent</b>  <span class="d">11705ms</span>
+    ├── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">2390ms  input_tokens=424   output_tokens=251</span>
+    ├── <b>execute_tool tavily_search</b>  <span class="d">4215ms  results=5  search_depth=advanced</span>
+    └── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">5087ms  input_tokens=2652  output_tokens=1055</span></pre>
+  </div>
+
+  <p>
+    <code>--trace</code> renders that tree locally with no collector. Export is configured entirely by
+    the standard <code>OTEL_*</code> environment variables, so the same build sends traces to
+    LangSmith, Phoenix, Jaeger or Honeycomb without a code change:
+  </p>
+
+  <pre>export OTEL_EXPORTER_OTLP_ENDPOINT="https://api.smith.langchain.com/otel"
+export OTEL_EXPORTER_OTLP_HEADERS="x-api-key=&lt;key&gt;,Langsmith-Project=tavily-agent"</pre>
+
+  <p>
+    Emitting plain OTel rather than a vendor SDK means the agent drops into whatever stack a customer
+    already runs.
+  </p>
+
+  <h3>4.4 &nbsp;Citation checking and error handling</h3>
+  <p>
+    Results carry run-wide reference numbers, the model cites <code>[2]</code> or <code>[1,3]</code>,
+    and every citation is resolved against what Tavily actually returned. This cannot tell you an
+    answer is correct, but it can tell you it is grounded, meaning the model is not citing pages
+    it invented. It needs no labelled dataset, which is what makes it practical to run on every
+    query. A URL returned by two searches keeps one reference number, and a citation of
+    <code>[9]</code> when five results exist is reported as fabricated.
+  </p>
+  <p>
+    The starter destroyed tracebacks with <code>raise ... from None</code>. Restoring them is not
+    enough on its own: sixty lines of LangGraph stack for a mistyped model name is
+    accurate and unhelpful. Known failures get one line:
+  </p>
+  <pre>╭──────────────────────────────────────────────────────────╮
+│ <span class="r">No such model:</span> moonshotai/Kimi-K2.5                     │
+│                                                          │
+│ Did you mean:                                            │
+│   <span class="c">moonshotai/Kimi-K2.6</span>                                   │
+│                                                          │
+│ All models: https://tokenfactory.nebius.com              │
+╰──────────────────────────────────────────────────────────╯
+
+Retry with <span class="c">moonshotai/Kimi-K2.6</span>? [Y/n]</pre>
+  <p>
+    Rejected keys, rate limits and exhausted Tavily credits each get their own message. Bad
+    <code>--depth</code>, <code>--topic</code>, <code>--time-range</code> or dates are caught before
+    the run starts, so a typo costs nothing instead of a round trip and a model call. Anything
+    unrecognised still prints the full traceback.
+  </p>
+
+  <h2>5 &nbsp;Why this is worth money</h2>
+  <div class="wide scroll">
+    <table>
+      <caption>What each change buys</caption>
+      <thead><tr><th style="width:12rem">Change</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td class="actor">Precedence order</td><td>Wrong-date retrieval was invisible. A wrong parameter is now a visible line of output rather than a confidently wrong answer someone acts on.</td></tr>
+        <tr><td class="actor">Pinned <code>--depth</code></td><td>Search depth is a cost lever. Moving it from the model to the operator makes spend predictable instead of emergent.</td></tr>
+        <tr><td class="actor">Citation checking</td><td>Faithfulness measured on every run with no labelling effort, the cheapest available answer to &ldquo;can we trust this?&rdquo;</td></tr>
+        <tr><td class="actor">Compact tool output</td><td>The starter sent whole JSON payloads into context. Numbered summaries cut input tokens and make citations checkable.</td></tr>
+        <tr><td class="actor">Standard OTel</td><td>Drops into an existing observability stack. No vendor lock-in, no bespoke integration work.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>6 &nbsp;Lessons learned</h2>
+  <p>
+    71 offline assertions run against a stubbed Tavily client, covering the precedence order, both
+    citation styles, reference stability, the tool schema the model sees, span attributes and
+    <code>/retry</code> parsing. Three things the live runs caught that those tests did not:
+  </p>
+  <ul>
+    <li>
+      <b>The citation checker passed silently while doing nothing.</b> The tool hands the model
+      numbered results, so it cited <code>[1]</code>, <code>[4]</code>, <code>[5]</code>. The checker
+      only looked for <code>http://</code> URLs, found none, and reported <code>none cited</code> on
+      a fully grounded answer. The stub tests passed because they asserted the behaviour I had
+      designed rather than the behaviour the model produced. A check that reports success in
+      the exact case it exists to catch is worse than no check.
+    </li>
+    <li>
+      <b>Reference numbers collided across searches.</b> A URL returned by two searches was numbered
+      twice, so citing the second number read as fabricated once sources were de-duplicated. One URL
+      now keeps one number for the whole run.
+    </li>
+    <li>
+      <b>Latency was in a place I would have guessed wrong.</b> A run took 100 seconds: 97.6s in
+      Nebius, 2.7s in Tavily. Without per-actor spans that is indistinguishable from slow retrieval,
+      and the obvious next move, tuning search, would have been the wrong one.
+    </li>
+  </ul>
+
+  <h2>7 &nbsp;Not done</h2>
+  <ul>
+    <li><b>A ground-truth eval suite.</b> Needs a labelled dataset; anything assembled quickly would be a weaker signal than the faithfulness check that shipped.</li>
+    <li><b>Dollar cost estimates.</b> Tokens and Tavily&rsquo;s own usage payload are reported instead, both measured. Pricing a Nebius model would mean hardcoding a table I cannot verify.</li>
+    <li><b>A customer-workflow adaptation.</b> There is no real customer here, and inventing a persona would not demonstrate much.</li>
+    <li>
+      <b>Establishing what <code>--auto</code> costs in result quality.</b> In one pair of runs the
+      <code>--auto</code> run returned visibly weaker first-page results and the model searched three
+      times to compensate. The two runs used different query strings, so that is not a controlled
+      comparison and I am not drawing a conclusion from it. The experiment worth running: the same
+      query, repeated, with and without <code>--auto</code>, comparing relevance scores and total
+      credits, because if auto-inference reliably costs a re-search, it is more expensive than
+      the per-call credit price suggests.
+    </li>
+  </ul>
+
+  <footer>
+    Technical statement · <a href="README.md">README.md</a> ·
+    build record in <a href="plans/plan-v1.4.html">plans/</a>
+  </footer>
+</main>

@@ -1,0 +1,8 @@
+langchain>=1.0.0
+langchain-nebius>=0.1.0
+tavily-python>=0.7.0
+python-dotenv>=1.0.0
+rich>=13.0.0
+typer>=0.12.0
+opentelemetry-sdk>=1.30.0
+opentelemetry-exporter-otlp-proto-http>=1.30.0

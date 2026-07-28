@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+
+# The assignment asks that the starter file is not included in the repository.
+starter_agent.py
+2606_Tavily_FDE_TakeHomeAssignment.md
