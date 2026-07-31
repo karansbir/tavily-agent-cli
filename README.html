@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>A grounded, auditable Tavily search agent</title>
 <style>
   :root {
@@ -113,6 +114,47 @@
   .cap {
     font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
     text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem;
+  }
+
+  /* a whole session: one continuous terminal with commentary spliced in */
+  .session {
+    background: var(--term-bg); color: var(--term-fg);
+    border: 1px solid var(--rule); border-radius: 4px; overflow: hidden;
+  }
+  .session-bar {
+    display: flex; align-items: center; gap: 0.55rem;
+    padding: 0.5rem 0.9rem; background: rgba(255, 255, 255, 0.045);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    font-family: var(--mono); font-size: 0.66rem; color: #8A98A2;
+    white-space: nowrap; overflow-x: auto;
+  }
+  .session-bar i {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #39424B; flex: none;
+  }
+  .session pre {
+    background: none; border: 0; border-radius: 0; padding: 0.8rem 1.15rem;
+  }
+  .session pre + pre { padding-top: 0; }
+  .ann {
+    font-family: var(--sans); font-size: 0.795rem; line-height: 1.52;
+    color: #93A1AB; background: rgba(255, 255, 255, 0.035);
+    border-block: 1px solid rgba(255, 255, 255, 0.07);
+    border-left: 2px solid #4FC3C9; padding: 0.6rem 1.15rem;
+  }
+  .ann b { color: #E6ECF0; font-weight: 600; }
+  .ann code {
+    background: rgba(79, 195, 201, 0.14); color: #9FD8DC;
+    font-size: 0.86em; padding: 0.08em 0.3em;
+  }
+  .ann .step {
+    display: block; font-family: var(--mono); font-size: 0.61rem;
+    letter-spacing: 0.14em; text-transform: uppercase; color: #4FC3C9;
+    margin-bottom: 0.12rem;
+  }
+  .figcap {
+    font-family: var(--mono); font-size: 0.66rem; line-height: 1.5;
+    color: var(--muted); margin-top: 0.5rem;
   }
 
   .callout {
@@ -381,6 +423,224 @@ args: {"query": "FIFA World Cup winner most recent <span class="r">2022 2023</sp
   </p>
 
   <h3>4.2 &nbsp;User experience</h3>
+  <p>
+    Everything above is a mechanism. This is what it feels like to use: one question, typed
+    once, carried through the search, the answer, the accounting, the trace and a follow-up.
+    Nothing here is hidden behind a verbose flag except the span tree.
+  </p>
+
+  <div class="wide session">
+    <div class="session-bar">
+      <i></i><i></i><i></i>
+      <span>zsh &nbsp;·&nbsp; ~/tavily-agent &nbsp;·&nbsp; 92 &times; 40</span>
+    </div>
+
+    <pre><span class="d">$</span> uv run agent.py <b>"what changed in the AI search market this year?"</b> \
+      <span class="d">--depth advanced --trace --chat</span>
+
+<span class="c"><b>Launching Tavily research agent</b></span> <span class="d">· moonshotai/Kimi-K2.6</span></pre>
+
+    <div class="ann">
+      <span class="step">1 · the ask</span>
+      The question and the pins travel together. <b><code>--depth advanced</code> is a spending
+      decision</b>, and it is made here, by a person, instead of emerging from whatever the model
+      felt like asking for. The launch line names the model before anything else happens, so the
+      transcript is self-identifying from its first line.
+    </div>
+
+    <pre><span class="d">⠹ starting…</span>
+<span class="d">⠼ waiting for Nebius · moonshotai/Kimi-K2.6…</span>
+<span class="d">⠴ searching Tavily…</span></pre>
+
+    <div class="ann">
+      <span class="step">2 · what the run is blocked on</span>
+      One line, rewriting itself in place. It is three frames of the same spinner, not three lines
+      of output. This exists because <b>a model call can take ninety seconds</b>: without a named
+      wait state, a minute and a half of silence is indistinguishable from a hang, and the first
+      instinct is to kill the process. Naming the actor also tells you which vendor to go and look
+      at when a run is slow.
+    </div>
+
+    <pre>╭─ <b>search · 5 results · tavily 4.2s</b> ───────────────────────────────────────────────────────╮
+│        <span class="c">query</span>  AI search market changes 2026                                              │
+│ <span class="c">search_depth</span>  advanced                       <span class="g">you (overrode model)</span>                       │
+│   <span class="c">time_range</span>  year                                                                       │
+│        <span class="c">topic</span>  news                                                                       │
+╰──────────────────────────────────────────────── <span class="d">unlabelled rows were the model's choice</span> ─╯
+ <span class="c">[1]</span>  AI search referrals now drive a fifth of publisher traf…  <span class="d">reuters.com           0.91</span>
+ <span class="c">[2]</span>  Every major browser now ships an answer mode by default   <span class="d">theverge.com          0.88</span>
+ <span class="c">[3]</span>  Grounding with Google Search: what changed in 2026        <span class="d">blog.google           0.84</span>
+ <span class="c">[4]</span>  Publishers sign licensing deals with AI search providers  <span class="d">reuters.com           0.79</span>
+ <span class="c">[5]</span>  Zero-click share crosses a new threshold                  <span class="d">searchengineland.com  0.74</span></pre>
+
+    <div class="ann">
+      <span class="step">3 · the retrieval, before the answer</span>
+      This box is the whole point of the rebuild, and it prints <em>before</em> the answer so you
+      can judge the evidence without being anchored by the conclusion. Four things are readable at
+      a glance. <b>The query is not the question</b> &mdash; the model rewrote it, and the rewrite
+      is visible, which is exactly where the starter&rsquo;s 2025 bug was invisible.
+      <b>Time is bounded by <code>time_range year</code>, not a guessed <code>start_date</code></b>,
+      because the system prompt has today&rsquo;s date. <b>The one green label is the only override
+      in the run</b> &mdash; the model asked for basic, the flag won, and the subtitle says once
+      that everything unlabelled was the model&rsquo;s call, so the column is not just the word
+      &ldquo;model&rdquo; five times. And <b>the sources are numbered before the answer is
+      written</b>: those five numbers are the only ones the answer is allowed to cite.
+    </div>
+
+    <pre><span class="d">⠧ reading results, waiting for Nebius…</span>
+
+<span class="g"><b>Answer</b></span>
+Three things actually moved this year. Publishers now see a meaningful share of referral
+traffic arriving through AI answer surfaces rather than blue links <span class="y">[1,5]</span>, and the zero-click
+share kept climbing <span class="y">[5]</span>. Every major browser ships an answer mode enabled by default, which
+moved AI search from a destination to the default entry point <span class="y">[2]</span>. On the supply side the
+grounding APIs got cheaper and added explicit citation payloads <span class="y">[3]</span>, and several large
+publishers signed licensing deals rather than blocking crawlers outright <span class="y">[4]</span>.</pre>
+
+    <div class="ann">
+      <span class="step">4 · the answer, streamed</span>
+      Tokens land as they arrive, so reading starts before generation finishes. <b>No raw URLs in
+      the prose</b> &mdash; the model is told to cite by number and let the CLI own the source
+      list, which keeps the answer readable and makes every claim mechanically traceable to a row
+      in the box above. <code>[1,5]</code> is one claim resting on two sources.
+    </div>
+
+    <pre>╭─ <b>run</b> ────────────────────────────────────────────────────────────────────────────────────╮
+│        <span class="d">model</span>  moonshotai/Kimi-K2.6 via Nebius                                            │
+│       <span class="d">tokens</span>  3,076 in · 1,306 out                                                       │
+│         <span class="d">time</span>  11.8s total · 7.5s model · 4.2s tavily                                     │
+│    <span class="d">retrieval</span>  1 search · 5 sources · 4 domains                                           │
+│    <span class="d">citations</span>  <span class="g">5/5 grounded</span>                                                              │
+│ <span class="d">tavily usage</span>  {'credits': 2}                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯</pre>
+
+    <div class="ann">
+      <span class="step">5 · the receipt</span>
+      Every number here is measured, not estimated. <b><code>5/5 grounded</code> is the line that
+      matters</b>: all five citations resolved against URLs Tavily actually returned. It cannot
+      tell you the answer is <em>right</em>, but it tells you the model is not citing pages it
+      invented, and it costs nothing to compute on every query. <code>4 domains</code> from
+      5 sources flags the concentration &mdash; two results came from the same publisher.
+      <code>{'credits': 2}</code> is Tavily&rsquo;s own accounting, not mine: one advanced search,
+      two credits. That is the number <code>--depth</code> moves.
+    </div>
+
+    <pre><b>trace</b>
+└── <b>invoke_agent tavily-agent</b>  <span class="d">11705ms</span>
+    ├── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">2390ms  input_tokens=424   output_tokens=251</span>
+    ├── <b>execute_tool tavily_search</b>  <span class="d">4215ms  results=5  search_depth=advanced</span>
+    └── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">5087ms  input_tokens=2652  output_tokens=1055</span></pre>
+
+    <div class="ann">
+      <span class="step">6 · where the time and the tokens went</span>
+      From <code>--trace</code>, rendered locally with no collector running. The shape is the
+      finding: <b>two model calls straddling one search</b>, and the second call carries 2,652
+      input tokens against the first call&rsquo;s 424 &mdash; that jump <em>is</em> the search
+      results entering context, which is why compacting the tool output was worth doing. These are
+      plain OpenTelemetry spans, so the same run exports to LangSmith or Honeycomb on
+      <code>OTEL_*</code> environment variables alone.
+    </div>
+
+    <pre><span class="d">follow-up question · /retry [--depth advanced] [--topic news] · /sources · /trace · /q</span>
+<span class="c">›</span> <b>how much of that is actually attributable to AI Overviews?</b>
+
+<span class="d">⠙ waiting for Nebius · moonshotai/Kimi-K2.6…</span>
+<span class="d">⠹ searching Tavily…</span></pre>
+
+    <div class="ann">
+      <span class="step">7 · the follow-up</span>
+      <code>--chat</code> keeps the conversation, so &ldquo;that&rdquo; resolves against the
+      previous answer without restating it. The prompt line is also the documentation: every
+      command available at that moment is on screen, which is the same idea as the launch panel in
+      &sect;4.1. The pinned <code>--depth advanced</code> persists across turns &mdash; your intent
+      does not expire after one question.
+    </div>
+
+    <pre>╭─ <b>search · 4 results · tavily 2.6s</b> ───────────────────────────────────────────────────────╮
+│        <span class="c">query</span>  AI Overviews publisher traffic attribution study                           │
+│ <span class="c">search_depth</span>  advanced                                          <span class="g">you</span>                      │
+│   <span class="c">time_range</span>  month                                                                      │
+│        <span class="c">topic</span>  general                                                                    │
+╰──────────────────────────────────────────────── <span class="d">unlabelled rows were the model's choice</span> ─╯
+ <span class="c">[1]</span>  Measuring the traffic impact of AI answers: methodology…  <span class="d">searchengineland.com  0.86</span>
+ <span class="c">[2]</span>  Publisher referral data, Q2 2026                          <span class="d">similarweb.com        0.81</span>
+ <span class="c">[3]</span>  What we can and cannot attribute to AI Overviews          <span class="d">niemanlab.org         0.77</span>
+ <span class="c">[4]</span>  Search referral trends dashboard                          <span class="d">similarweb.com        0.70</span>
+
+<span class="g"><b>Answer</b></span>
+Less than the headline numbers imply <span class="y">[1]</span>. The panel data measures referral share, not
+causation, and the declines overlap with a core ranking update in the same window <span class="y">[3]</span>. Where
+publishers ran holdouts, the isolated effect was smaller than the aggregate drop <span class="y">[2]</span>. Nobody
+has a clean counterfactual yet.
+
+╭─ <b>run</b> ────────────────────────────────────────────────────────────────────────────────────╮
+│        <span class="d">model</span>  moonshotai/Kimi-K2.6 via Nebius                                            │
+│       <span class="d">tokens</span>  4,812 in · 743 out                                                        │
+│         <span class="d">time</span>  8.4s total · 5.8s model · 2.6s tavily                                      │
+│    <span class="d">retrieval</span>  1 search · 4 sources · 3 domains                                           │
+│    <span class="d">citations</span>  <span class="g">3/3 grounded</span>                                                              │
+│ <span class="d">tavily usage</span>  {'credits': 2}                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯</pre>
+
+    <div class="ann">
+      <span class="step">8 · a second search, on its own books</span>
+      The follow-up searched again rather than answering from the first page of results, and it is
+      accounted for separately &mdash; its own 2 credits, its own token count, its own grounding
+      check. <b>Reference numbers restart at <code>[1]</code> for a new question</b>, because they
+      are scoped to one run; within a run a URL returned by two searches keeps a single number, so
+      citing it twice never reads as fabricated. Note that the green label is now
+      <code>you</code>, not <code>you (overrode model)</code>: same pin, but this time the model
+      asked for advanced anyway, so there was nothing to overrule.
+    </div>
+
+    <pre><span class="d">follow-up question · /retry [--depth advanced] [--topic news] · /sources · /trace · /q</span>
+<span class="c">›</span> <b>/sources</b>
+
+<span class="d">#  source                                                         score</span>
+<span class="c">1</span>  <b>Measuring the traffic impact of AI answers: methodology notes</b>   <span class="d">0.86</span>
+   <span class="d">https://searchengineland.com/ai-answer-attribution-methods</span>
+<span class="c">2</span>  <b>Publisher referral data, Q2 2026</b>                                <span class="d">0.81</span>
+   <span class="d">https://www.similarweb.com/blog/publisher-referrals-q2-2026/</span>
+<span class="c">3</span>  <b>What we can and cannot attribute to AI Overviews</b>                <span class="d">0.77</span>
+   <span class="d">https://www.niemanlab.org/2026/ai-overviews-attribution/</span>
+<span class="c">4</span>  <b>Search referral trends dashboard</b>                                <span class="d">0.70</span>
+   <span class="d">https://www.similarweb.com/dashboards/search-referrals/</span></pre>
+
+    <div class="ann">
+      <span class="step">9 · the full URLs, on demand</span>
+      The search box trims titles and shows domains because that is what you scan; <code>/sources</code>
+      is where you go to actually click something. Keeping full URLs out of the answer and behind a
+      command is what lets the prose stay readable without losing an audit trail.
+    </div>
+
+    <pre><span class="d">follow-up question · /retry [--depth advanced] [--topic news] · /sources · /trace · /q</span>
+<span class="c">›</span> <b>/retry --topic news --time-range week</b>
+<span class="d">re-running with topic=news, time_range=week</span>
+
+<span class="d">⠸ waiting for Nebius · moonshotai/Kimi-K2.6…</span>
+                                     <span class="d">… same question, new retrieval policy …</span>
+
+<span class="d">follow-up question · /retry [--depth advanced] [--topic news] · /sources · /trace · /q</span>
+<span class="c">›</span> <b>/q</b></pre>
+
+    <div class="ann">
+      <span class="step">10 · change the retrieval, not the question</span>
+      <code>/retry</code> re-runs the <em>original</em> question under new settings without
+      retyping it, and its flags are the command-line flags. That makes the expensive comparison
+      cheap: same query, different <code>--topic</code> or <code>--time-range</code>, and the two
+      search boxes and two footers sit next to each other in one scrollback &mdash; parameters,
+      relevance scores and credits, side by side. Bad values are rejected in place rather than
+      ending the session.
+    </div>
+  </div>
+
+  <p class="wide figcap">
+    Turn one&rsquo;s run footer and span tree are from a real run. The result titles and the
+    follow-up turn are illustrative &mdash; the layout, colouring and column widths are rendered
+    by <code>agent.py</code>&rsquo;s own printers at a 92-column terminal.
+  </p>
+
+  <p>What that session is doing, stated plainly:</p>
   <ul>
     <li><b>Sources are listed and numbered</b> under each search, with domain and relevance score. Those numbers are what the answer cites.</li>
     <li><b>A spinner names what the run is blocked on</b>: <code>waiting for Nebius · &lt;model&gt;</code> or <code>searching Tavily</code>. One live run spent 97.6s in Nebius against 2.7s in Tavily; without this the terminal is silent for a minute and a half and looks hung.</li>
@@ -396,23 +656,10 @@ args: {"query": "FIFA World Cup winner most recent <span class="r">2022 2023</sp
     parameters and result count.
   </p>
 
-  <div class="wide">
-    <p class="cap">real output, uv run agent.py "what changed in the AI search market this year?" --trace</p>
-    <pre>╭─ <b>run</b> ───────────────────────────────────────────────────╮
-│        <span class="d">model</span>  moonshotai/Kimi-K2.6 via Nebius            │
-│       <span class="d">tokens</span>  3,076 in · 1,306 out                       │
-│         <span class="d">time</span>  11.8s total · 7.5s model · 4.2s tavily     │
-│    <span class="d">retrieval</span>  1 search · 5 sources · 4 domains           │
-│    <span class="d">citations</span>  <span class="g">5/5 grounded</span>                              │
-│ <span class="d">tavily usage</span>  {'credits': 2}                            │
-╰──────────────────────────────────────────────────────────╯
-
-<b>trace</b>
-└── <b>invoke_agent tavily-agent</b>  <span class="d">11705ms</span>
-    ├── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">2390ms  input_tokens=424   output_tokens=251</span>
-    ├── <b>execute_tool tavily_search</b>  <span class="d">4215ms  results=5  search_depth=advanced</span>
-    └── <b>chat moonshotai/Kimi-K2.6</b>  <span class="d">5087ms  input_tokens=2652  output_tokens=1055</span></pre>
-  </div>
+  <p>
+    Steps 5 and 6 of the session above are that output, measured on a real run: the footer panel
+    and the span tree underneath it.
+  </p>
 
   <p>
     <code>--trace</code> renders that tree locally with no collector. Export is configured entirely by
